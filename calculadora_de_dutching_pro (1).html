@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora de Dutching Pro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            bgMain: '#0b0e11',
+            bgCard: '#12171d',
+            bgInput: '#192028',
+            borderSubtle: '#232b35',
+            neonGreen: '#84cc16',
+            neonLime: '#a3e635',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom scrollbar e remoção de setas padrão de inputs numéricos */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    body {
+      background-color: #0b0e11;
+      color: #f3f4f6;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-bgMain text-gray-100 antialiased selection:bg-neonGreen selection:text-bgMain pb-12">
+
+  <!-- Toast de Feedback (Copiado / Avisos) -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-bgCard border border-neonGreen/50 text-white px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2.5 text-sm font-medium">
+      <span class="w-2 h-2 rounded-full bg-neonLime animate-pulse"></span>
+      <span id="toast-msg">Valor copiado!</span>
+    </div>
+  </div>
+
+  <!-- Container Principal -->
+  <div class="max-w-2xl mx-auto px-4 pt-6 sm:pt-10">
+    
+    <!-- Cabeçalho -->
+    <header class="mb-6">
+      <div class="flex items-center justify-between gap-2 mb-1.5">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-neonLime shadow-[0_0_10px_#a3e635]"></span>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">Calculadora de Dutching + EV</h1>
+        </div>
+        <span class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-full bg-neonGreen/10 text-neonLime border border-neonGreen/25">
+          Análise de Valor
+        </span>
+      </div>
+      <p class="text-sm text-gray-400 leading-relaxed">
+        Distribua suas stakes com precisão matemática, descubra a Odd Equivalente do Dutching e valide se a operação possui <strong class="text-gray-200">EV+</strong>.
+      </p>
+    </header>
+
+    <div class="border-t border-borderSubtle my-5"></div>
+
+    <!-- Seção Superior: Stake & Probabilidade Estimada -->
+    <section class="space-y-4">
+      
+      <!-- Barra superior de labels + Comissão da Casa -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-neonLime"></span>
+          <span class="text-xs font-bold uppercase tracking-wider text-gray-200">Parâmetros da Entrada</span>
+        </div>
+
+        <!-- Checkbox Comissão da Casa -->
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none group">
+          <input type="checkbox" id="commission-toggle" class="w-4 h-4 rounded border-gray-600 bg-bgInput text-neonGreen focus:ring-neonGreen focus:ring-offset-bgMain accent-[#84cc16]" />
+          <span class="text-xs sm:text-sm text-gray-300 group-hover:text-white transition-colors">Comissão da Casa</span>
+        </label>
+      </div>
+
+      <!-- Input oculto de Comissão (%) que abre ao marcar o checkbox -->
+      <div id="commission-box" class="hidden bg-bgCard border border-borderSubtle rounded-xl p-3 flex items-center justify-between">
+        <span class="text-xs sm:text-sm text-gray-400">Taxa de comissão sobre o lucro (ex: Exchange 4.5% / 5%):</span>
+        <div class="flex items-center bg-bgInput border border-borderSubtle rounded-lg px-3 py-1.5 w-28 focus-within:border-neonLime">
+          <input type="number" id="commission-input" value="5" min="0" max="99" step="0.5" class="w-full bg-transparent text-right font-bold text-white text-sm focus:outline-none" />
+          <span class="text-neonLime font-bold text-sm ml-1.5">%</span>
+        </div>
+      </div>
+
+      <!-- Grid com Stake Total e Probabilidade Estimada -->
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+        
+        <!-- Card Stake Total (6 colunas no desktop) -->
+        <div class="sm:col-span-6 bg-bgCard border border-borderSubtle focus-within:border-neonLime/70 rounded-2xl p-4 transition-colors flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Stake Total</span>
+            <button type="button" onclick="copyText(formatNumberBR(state.stake), 'Stake copiada!')" title="Copiar Stake" class="text-gray-400 hover:text-neonLime transition-colors p-1 rounded-lg hover:bg-white/5">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+            </button>
+          </div>
+          <div class="flex items-center justify-between gap-2 my-1">
+            <span class="text-neonLime font-extrabold text-xl sm:text-2xl select-none">R$</span>
+            <input 
+              type="text" 
+              id="stake-input" 
+              value="100,00" 
+              inputmode="decimal"
+              class="w-full bg-transparent text-center font-extrabold text-2xl sm:text-3xl text-white focus:outline-none tracking-tight"
+              aria-label="Valor da Stake Total"
+            />
+            <span class="w-6"></span>
+          </div>
+          <div class="text-[11px] text-gray-500 text-center mt-1">
+            Investimento total distribuído
+          </div>
+        </div>
+
+        <!-- Card Probabilidade Estimada (%) + Odd Justa (6 colunas no desktop) -->
+        <div class="sm:col-span-6 bg-bgCard border border-borderSubtle focus-within:border-neonLime/70 rounded-2xl p-4 transition-colors flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Probabilidade Estimada</span>
+            <span id="ev-status-dot" class="w-2 h-2 rounded-full bg-gray-600" title="Status de Valor Esperado"></span>
+          </div>
+          <div class="flex items-center justify-between gap-1 my-1">
+            <span class="text-[11px] font-bold uppercase text-gray-500 select-none">PROB.</span>
+            <input 
+              type="text" 
+              id="prob-input" 
+              value="75" 
+              inputmode="decimal"
+              class="w-full bg-transparent text-center font-extrabold text-2xl sm:text-3xl text-neonLime focus:outline-none tracking-tight"
+              aria-label="Probabilidade estimada do evento acontecer em porcentagem"
+            />
+            <span class="text-neonLime font-extrabold text-xl sm:text-2xl select-none">%</span>
+          </div>
+          <div class="flex items-center justify-center gap-1.5 mt-1 pt-1.5 border-t border-borderSubtle/70">
+            <span class="text-[11px] text-gray-400">Odd Justa:</span>
+            <span id="fair-odd-inline" class="text-xs font-extrabold text-white">1.33</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Botões Rápidos de Stake -->
+      <div class="grid grid-cols-4 gap-2 sm:gap-3">
+        <button type="button" onclick="adjustStake(-10)" class="bg-bgCard hover:bg-bgInput active:scale-[0.98] border border-borderSubtle text-gray-200 font-bold text-xs sm:text-sm py-3 rounded-xl transition-all">
+          - R$ 10
+        </button>
+        <button type="button" onclick="adjustStake(10)" class="bg-bgCard hover:bg-bgInput active:scale-[0.98] border border-borderSubtle text-gray-200 font-bold text-xs sm:text-sm py-3 rounded-xl transition-all">
+          + R$ 10
+        </button>
+        <button type="button" onclick="adjustStake(-50)" class="bg-bgCard hover:bg-bgInput active:scale-[0.98] border border-borderSubtle text-gray-200 font-bold text-xs sm:text-sm py-3 rounded-xl transition-all">
+          - R$ 50
+        </button>
+        <button type="button" onclick="adjustStake(50)" class="bg-bgCard hover:bg-bgInput active:scale-[0.98] border border-borderSubtle text-gray-200 font-bold text-xs sm:text-sm py-3 rounded-xl transition-all">
+          + R$ 50
+        </button>
+      </div>
+    </section>
+
+    <div class="border-t border-borderSubtle my-6"></div>
+
+    <!-- Tabela / Lista de Odds -->
+    <section>
+      <!-- Cabeçalho das Colunas -->
+      <div class="grid grid-cols-12 items-center px-3 sm:px-4 pb-3 text-[11px] font-bold uppercase tracking-wider text-gray-400 select-none">
+        <div class="col-span-1 text-center">#</div>
+        <div class="col-span-5 sm:col-span-4 text-center">ODDS</div>
+        <div class="col-span-4 sm:col-span-4 text-center">STAKE</div>
+        <div class="col-span-1 sm:col-span-2 text-center">%</div>
+        <div class="col-span-1 text-right"></div>
+      </div>
+
+      <!-- Container das Linhas Dinâmicas -->
+      <div id="odds-list" class="space-y-3">
+        <!-- Linhas renderizadas via JS -->
+      </div>
+
+      <!-- Botões Inferiores: + ADICIONAR LINHA & REINICIAR -->
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 mt-5">
+        <button 
+          type="button" 
+          onclick="addRow()" 
+          class="sm:col-span-8 bg-[#253614] hover:bg-[#31471b] active:scale-[0.99] border border-neonGreen/40 text-neonLime font-extrabold text-xs sm:text-sm uppercase tracking-wider py-3.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-black/30"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"></path>
+          </svg>
+          Adicionar Linha
+        </button>
+
+        <button 
+          type="button" 
+          onclick="resetCalculator()" 
+          class="sm:col-span-4 bg-bgCard hover:bg-bgInput active:scale-[0.99] border border-borderSubtle text-gray-300 hover:text-white font-bold text-xs sm:text-sm uppercase tracking-wider py-3.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+          </svg>
+          Reiniciar
+        </button>
+      </div>
+    </section>
+
+    <!-- Painel de Resumo / Resultados & Análise EV+ -->
+    <section class="mt-6 bg-bgCard border border-borderSubtle rounded-2xl p-4 sm:p-5 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-borderSubtle">
+        <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Resumo da Operação & EV</span>
+        <span id="ev-badge" class="text-xs font-extrabold px-3 py-1 rounded-full bg-gray-800 text-gray-400 tracking-wide">
+          Aguardando odds
+        </span>
+      </div>
+
+      <!-- Grade de Métricas Principais (4 Cards) -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <!-- Odd Equivalente do Dutching -->
+        <div class="bg-bgMain/80 border border-borderSubtle/80 rounded-xl p-3">
+          <span class="block text-[11px] font-medium text-gray-400 mb-0.5">Odd Dutching</span>
+          <div class="flex items-baseline gap-1.5">
+            <span id="summary-dutching-odd" class="text-lg sm:text-xl font-extrabold text-white">0.00</span>
+            <span id="summary-implied-prob" class="text-[11px] font-semibold text-gray-500">(0%)</span>
+          </div>
+        </div>
+
+        <!-- Odd Justa (Sua Probabilidade) -->
+        <div class="bg-bgMain/80 border border-borderSubtle/80 rounded-xl p-3">
+          <span class="block text-[11px] font-medium text-gray-400 mb-0.5">Odd Justa (<span id="summary-prob-label">75%</span>)</span>
+          <span id="summary-fair-odd" class="text-lg sm:text-xl font-extrabold text-white">1.33</span>
+        </div>
+
+        <!-- Lucro Garantido (Green) -->
+        <div class="bg-bgMain/80 border border-borderSubtle/80 rounded-xl p-3">
+          <span class="block text-[11px] font-medium text-gray-400 mb-0.5">Lucro se Bater</span>
+          <div class="flex flex-col">
+            <span id="summary-profit" class="text-base sm:text-lg font-extrabold text-neonLime">+R$ 0,00</span>
+            <span id="summary-roi" class="text-[11px] font-semibold text-gray-400">+0,00% ROI</span>
+          </div>
+        </div>
+
+        <!-- Valor Esperado (EV) -->
+        <div id="ev-card-box" class="bg-bgMain/80 border border-borderSubtle/80 rounded-xl p-3 transition-colors">
+          <span class="block text-[11px] font-medium text-gray-400 mb-0.5">Valor Esperado (EV)</span>
+          <div class="flex flex-col">
+            <span id="summary-ev-pct" class="text-base sm:text-lg font-extrabold text-gray-300">0,00%</span>
+            <span id="summary-ev-brl" class="text-[11px] font-semibold text-gray-400">R$ 0,00 / entrada</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra Secundária de Retorno Total & Diagnóstico -->
+      <div class="mt-4 pt-3 border-t border-borderSubtle/70 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between text-xs text-gray-400 gap-2">
+          <span>Total Investido: <strong id="summary-invested" class="text-gray-200">R$ 100,00</strong></span>
+          <span>Retorno Total (se bater): <strong id="summary-return" class="text-gray-200">R$ 0,00</strong></span>
+        </div>
+        <p id="summary-hint" class="text-xs text-gray-300 leading-relaxed bg-bgInput/60 border border-borderSubtle/60 rounded-xl p-3">
+          Informe as odds nas linhas acima para comparar a Odd do Dutching com a sua Odd Justa.
+        </p>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // Estado central da aplicação
+    const state = {
+      stake: 100.00,
+      estimatedProb: 75.0, // Probabilidade estimada do evento acontecer (%)
+      useCommission: false,
+      commission: 5.0,
+      rows: [
+        { id: 1, odd: '2.50' },
+        { id: 2, odd: '3.00' },
+        { id: 3, odd: '20.00' }
+      ],
+      nextId: 4
+    };
+
+    // Referências do DOM
+    const oddsListEl = document.getElementById('odds-list');
+    const stakeInputEl = document.getElementById('stake-input');
+    const probInputEl = document.getElementById('prob-input');
+    const commissionToggleEl = document.getElementById('commission-toggle');
+    const commissionBoxEl = document.getElementById('commission-box');
+    const commissionInputEl = document.getElementById('commission-input');
+
+    // Utilitários de Formatação Monetária e Numérica (BRL)
+    function formatCurrencyBR(value) {
+      if (!isFinite(value) || isNaN(value)) return 'R$ 0,00';
+      return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function formatNumberBR(value, decimals = 2) {
+      if (!isFinite(value) || isNaN(value)) return '0,00';
+      return value.toLocaleString('pt-BR', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    }
+
+    function parseDecimalInput(str) {
+      if (str === null || str === undefined || str === '') return 0;
+      let cleaned = str.toString().trim().replace(/[^\d,.-]/g, '');
+      // Se contiver vírgula e ponto (ex: 1.250,50), remove pontos de milhar
+      if (cleaned.includes(',') && cleaned.includes('.')) {
+        cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+      } else {
+        cleaned = cleaned.replace(',', '.');
+      }
+      const num = parseFloat(cleaned);
+      return isNaN(num) ? 0 : Math.max(0, num);
+    }
+
+    // Toast de notificação
+    let toastTimeout;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      toastMsg.textContent = message;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2200);
+    }
+
+    // Copiar para área de transferência
+    function copyText(text, label = 'Copiado!') {
+      const tempInput = document.createElement('input');
+      tempInput.value = text;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast(`${label} (${text})`);
+      } catch (err) {
+        showToast('Não foi possível copiar.');
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    // Ajustar Stake nos botões rápidos
+    function adjustStake(delta) {
+      state.stake = Math.max(0, +(state.stake + delta).toFixed(2));
+      stakeInputEl.value = formatNumberBR(state.stake);
+      calculateAndUpdateUI();
+    }
+
+    // Adicionar nova linha de Odd
+    function addRow() {
+      state.rows.push({ id: state.nextId++, odd: '' });
+      renderRows();
+      calculateAndUpdateUI();
+    }
+
+    // Excluir linha de Odd
+    function removeRow(id) {
+      if (state.rows.length <= 2) {
+        showToast('Mínimo de 2 linhas para Dutching.');
+        return;
+      }
+      state.rows = state.rows.filter(r => r.id !== id);
+      renderRows();
+      calculateAndUpdateUI();
+    }
+
+    // Incrementar/Decrementar Odd via setinhas customizadas
+    function stepOdd(id, delta) {
+      const row = state.rows.find(r => r.id === id);
+      if (!row) return;
+      const current = parseDecimalInput(row.odd) || 1.00;
+      const updated = Math.max(1.01, +(current + delta).toFixed(2));
+      row.odd = updated.toFixed(2);
+      const inputEl = document.getElementById(`odd-input-${id}`);
+      if (inputEl) inputEl.value = row.odd;
+      calculateAndUpdateUI();
+    }
+
+    // Atualizar Odd digitada pelo usuário
+    function onOddChange(id, value) {
+      const row = state.rows.find(r => r.id === id);
+      if (!row) return;
+      row.odd = value;
+      calculateAndUpdateUI();
+    }
+
+    // Reiniciar calculadora (limpa as odds para nova entrada mantendo R$ 100 e 75%)
+    function resetCalculator() {
+      state.stake = 100.00;
+      state.estimatedProb = 75.0;
+      state.rows = [
+        { id: 1, odd: '' },
+        { id: 2, odd: '' },
+        { id: 3, odd: '' }
+      ];
+      state.nextId = 4;
+      stakeInputEl.value = formatNumberBR(state.stake);
+      probInputEl.value = state.estimatedProb;
+      renderRows();
+      calculateAndUpdateUI();
+      showToast('Campos limpos para nova simulação!');
+    }
+
+    // Renderizar estrutura HTML das linhas
+    function renderRows() {
+      oddsListEl.innerHTML = '';
+
+      state.rows.forEach((row, index) => {
+        const rowEl = document.createElement('div');
+        rowEl.className = 'grid grid-cols-12 items-center bg-bgCard border border-borderSubtle hover:border-gray-700 rounded-2xl px-3 sm:px-4 py-3 transition-colors';
+        rowEl.dataset.rowId = row.id;
+
+        rowEl.innerHTML = `
+          <!-- Número da Linha -->
+          <div class="col-span-1 text-center font-bold text-sm text-gray-300 select-none">
+            ${index + 1}
+          </div>
+
+          <!-- Input de Odd com Setas Customizadas -->
+          <div class="col-span-5 sm:col-span-4 px-1">
+            <div class="flex items-center justify-between bg-bgInput border border-borderSubtle focus-within:border-neonLime rounded-xl px-2.5 py-2 transition-colors">
+              <input
+                type="text"
+                inputmode="decimal"
+                id="odd-input-${row.id}"
+                placeholder="0.00"
+                value="${row.odd}"
+                oninput="onOddChange(${row.id}, this.value)"
+                class="w-full bg-transparent text-center font-extrabold text-base sm:text-lg text-white placeholder-gray-500 focus:outline-none"
+                aria-label="Odd da opção ${index + 1}"
+              />
+              <div class="flex flex-col gap-0.5 ml-1">
+                <button type="button" onclick="stepOdd(${row.id}, 0.01)" tabindex="-1" class="text-gray-400 hover:text-neonLime p-0.5 leading-none" title="Aumentar Odd">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/></svg>
+                </button>
+                <button type="button" onclick="stepOdd(${row.id}, -0.01)" tabindex="-1" class="text-gray-400 hover:text-neonLime p-0.5 leading-none" title="Diminuir Odd">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Valor da Stake Calculada + Copiar -->
+          <div class="col-span-4 sm:col-span-4 flex items-center justify-center gap-1.5 px-1">
+            <span id="stake-val-${row.id}" class="font-extrabold text-sm sm:text-base text-neonLime tracking-tight">R$ 0,00</span>
+            <button 
+              type="button" 
+              id="copy-btn-${row.id}"
+              onclick="copyRowStake(${row.id})"
+              title="Copiar valor da stake"
+              class="text-gray-500 hover:text-neonLime transition-colors p-1 rounded-lg hover:bg-white/5"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Percentual da Stake -->
+          <div id="pct-val-${row.id}" class="col-span-1 sm:col-span-2 text-center text-xs sm:text-sm font-semibold text-gray-400">
+            -
+          </div>
+
+          <!-- Botão Excluir Linha -->
+          <div class="col-span-1 flex justify-end">
+            <button 
+              type="button" 
+              onclick="removeRow(${row.id})"
+              title="Excluir linha"
+              class="text-gray-500 hover:text-red-400 transition-colors p-1.5 rounded-lg hover:bg-red-500/10"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+              </svg>
+            </button>
+          </div>
+        `;
+
+        oddsListEl.appendChild(rowEl);
+      });
+    }
+
+    // Armazena último cálculo por linha para cópia rápida
+    const calculatedStakesMap = {};
+
+    function copyRowStake(id) {
+      const val = calculatedStakesMap[id] || 0;
+      copyText(formatNumberBR(val), 'Stake da linha copiada!');
+    }
+
+    // Cálculo Matemático do Dutching + Conversão de Probabilidade em Odd Justa + EV+
+    function calculateAndUpdateUI() {
+      const commRate = state.useCommission ? (Math.max(0, Math.min(99, state.commission)) / 100) : 0;
+
+      // 1. Converte Probabilidade Estimada (%) em Odd Justa (100 / Prob)
+      const validProb = state.estimatedProb > 0 && state.estimatedProb < 100 ? state.estimatedProb : (state.estimatedProb >= 100 ? 99.9 : 0);
+      const fairOdd = validProb > 0 ? (100 / validProb) : 0;
+
+      const fairOddInlineEl = document.getElementById('fair-odd-inline');
+      const summaryFairOddEl = document.getElementById('summary-fair-odd');
+      const summaryProbLabelEl = document.getElementById('summary-prob-label');
+
+      fairOddInlineEl.textContent = fairOdd > 0 ? fairOdd.toFixed(2) : '-';
+      summaryFairOddEl.textContent = fairOdd > 0 ? fairOdd.toFixed(2) : '-';
+      summaryProbLabelEl.textContent = `${formatNumberBR(validProb, validProb % 1 === 0 ? 0 : 1)}%`;
+
+      // 2. Coleta odds válidas (> 1)
+      const validRows = state.rows.map(r => {
+        const rawOdd = parseDecimalInput(r.odd);
+        if (rawOdd > 1) {
+          // Odd efetiva descontando comissão sobre o lucro líquido: 1 + (odd - 1)*(1 - comm)
+          const effOdd = 1 + (rawOdd - 1) * (1 - commRate);
+          return { id: r.id, rawOdd, effOdd, invProb: 1 / effOdd };
+        }
+        return { id: r.id, rawOdd: 0, effOdd: 0, invProb: 0 };
+      });
+
+      const activeRows = validRows.filter(r => r.effOdd > 1);
+      const sumInvProb = activeRows.reduce((acc, r) => acc + r.invProb, 0);
+
+      // Elementos do Resumo
+      const evBadgeEl = document.getElementById('ev-badge');
+      const evDotEl = document.getElementById('ev-status-dot');
+      const evCardBoxEl = document.getElementById('ev-card-box');
+      const summaryDutchingOddEl = document.getElementById('summary-dutching-odd');
+      const summaryImpliedProbEl = document.getElementById('summary-implied-prob');
+      const summaryProfitEl = document.getElementById('summary-profit');
+      const summaryRoiEl = document.getElementById('summary-roi');
+      const summaryEvPctEl = document.getElementById('summary-ev-pct');
+      const summaryEvBrlEl = document.getElementById('summary-ev-brl');
+      const summaryInvestedEl = document.getElementById('summary-invested');
+      const summaryReturnEl = document.getElementById('summary-return');
+      const summaryHintEl = document.getElementById('summary-hint');
+
+      summaryInvestedEl.textContent = formatCurrencyBR(state.stake);
+
+      // Caso não haja odds válidas preenchidas
+      if (activeRows.length === 0 || sumInvProb <= 0) {
+        state.rows.forEach(r => {
+          calculatedStakesMap[r.id] = 0;
+          const stakeEl = document.getElementById(`stake-val-${r.id}`);
+          const pctEl = document.getElementById(`pct-val-${r.id}`);
+          if (stakeEl) stakeEl.textContent = 'R$ 0,00';
+          if (pctEl) pctEl.textContent = '-';
+        });
+
+        summaryDutchingOddEl.textContent = '0.00';
+        summaryImpliedProbEl.textContent = '(0%)';
+        summaryProfitEl.textContent = '+R$ 0,00';
+        summaryProfitEl.className = 'text-base sm:text-lg font-extrabold text-gray-400';
+        summaryRoiEl.textContent = '+0,00% ROI';
+        summaryEvPctEl.textContent = '0,00%';
+        summaryEvPctEl.className = 'text-base sm:text-lg font-extrabold text-gray-400';
+        summaryEvBrlEl.textContent = 'R$ 0,00 / entrada';
+        summaryReturnEl.textContent = 'R$ 0,00';
+        evBadgeEl.textContent = 'Aguardando odds';
+        evBadgeEl.className = 'text-xs font-extrabold px-3 py-1 rounded-full bg-gray-800 text-gray-400';
+        evDotEl.className = 'w-2 h-2 rounded-full bg-gray-600';
+        evCardBoxEl.className = 'bg-bgMain/80 border border-borderSubtle/80 rounded-xl p-3 transition-colors';
+        summaryHintEl.textContent = 'Preencha as odds acima (maiores que 1.00) para calcular as stakes, a Odd do Dutching e o EV+.';
+        return;
+      }
+
+      // 3. Distribui a Stake Total proporcionalmente ao inverso das odds
+      const totalInvested = state.stake;
+      const dutchingOdd = 1 / sumInvProb; // Odd equivalente da operação combinada
+      const impliedProbDutching = sumInvProb * 100; // Probabilidade implícita oferecida pelas casas (%)
+      const uniformReturn = totalInvested * dutchingOdd;
+      const netProfit = uniformReturn - totalInvested;
+      const roiPct = (dutchingOdd - 1) * 100;
+
+      validRows.forEach(r => {
+        const stakeEl = document.getElementById(`stake-val-${r.id}`);
+        const pctEl = document.getElementById(`pct-val-${r.id}`);
+        if (r.effOdd > 1) {
+          const weight = r.invProb / sumInvProb;
+          const rowStake = totalInvested * weight;
+          calculatedStakesMap[r.id] = rowStake;
+          if (stakeEl) stakeEl.textContent = formatCurrencyBR(rowStake);
+          if (pctEl) pctEl.textContent = `${(weight * 100).toFixed(1)}%`;
+        } else {
+          calculatedStakesMap[r.id] = 0;
+          if (stakeEl) stakeEl.textContent = 'R$ 0,00';
+          if (pctEl) pctEl.textContent = '-';
+        }
+      });
+
+      // 4. Cálculo do Valor Esperado (EV)
+      // Fórmula: EV = (Probabilidade_Real * Odd_Dutching) - 1
+      const probDecimal = validProb / 100;
+      const evDecimal = (probDecimal * dutchingOdd) - 1;
+      const evPct = evDecimal * 100;
+      const evBrl = totalInvested * evDecimal;
+
+      // Atualiza valores numéricos no resumo
+      summaryDutchingOddEl.textContent = dutchingOdd.toFixed(2);
+      summaryImpliedProbEl.textContent = `(${impliedProbDutching.toFixed(1)}%)`;
+      summaryReturnEl.textContent = formatCurrencyBR(uniformReturn);
+
+      summaryProfitEl.textContent = `${netProfit >= 0 ? '+' : ''}${formatCurrencyBR(netProfit)}`;
+      summaryRoiEl.textContent = `${roiPct >= 0 ? '+' : ''}${roiPct.toFixed(2)}% sobre stake`;
+
+      if (netProfit > 0.004) {
+        summaryProfitEl.className = 'text-base sm:text-lg font-extrabold text-neonLime';
+      } else if (netProfit < -0.004) {
+        summaryProfitEl.className = 'text-base sm:text-lg font-extrabold text-red-400';
+      } else {
+        summaryProfitEl.className = 'text-base sm:text-lg font-extrabold text-gray-200';
+      }
+
+      summaryEvPctEl.textContent = `${evPct >= 0 ? '+' : ''}${evPct.toFixed(2)}%`;
+      summaryEvBrlEl.textContent = `${evBrl >= 0 ? '+' : ''}${formatCurrencyBR(evBrl)} / entrada`;
+
+      // 5. Diagnóstico Visual de EV+ vs EV-
+      if (validProb <= 0) {
+        evBadgeEl.textContent = 'Informe a Probabilidade %';
+        evBadgeEl.className = 'text-xs font-extrabold px-3 py-1 rounded-full bg-gray-800 text-gray-300';
+        evDotEl.className = 'w-2 h-2 rounded-full bg-gray-500';
+        summaryEvPctEl.className = 'text-base sm:text-lg font-extrabold text-gray-400';
+        evCardBoxEl.className = 'bg-bgMain/80 border border-borderSubtle/80 rounded-xl p-3 transition-colors';
+        summaryHintEl.innerHTML = `A sua Odd equivalente no Dutching é <strong class="text-white">${dutchingOdd.toFixed(2)}</strong> (implícita de ${impliedProbDutching.toFixed(2)}%). Digite sua probabilidade estimada acima para calcular o EV.`;
+      } else if (evPct > 0.05) {
+        // EV+ (Valor Positivo)
+        evBadgeEl.textContent = `EV+ (${evPct >= 0 ? '+' : ''}${evPct.toFixed(2)}%) • TEM VALOR`;
+        evBadgeEl.className = 'text-xs font-extrabold px-3 py-1 rounded-full bg-neonGreen/20 text-neonLime border border-neonGreen/40 shadow-[0_0_12px_rgba(132,204,22,0.2)]';
+        evDotEl.className = 'w-2 h-2 rounded-full bg-neonLime shadow-[0_0_8px_#a3e635]';
+        summaryEvPctEl.className = 'text-base sm:text-lg font-extrabold text-neonLime';
+        evCardBoxEl.className = 'bg-neonGreen/10 border border-neonGreen/40 rounded-xl p-3 transition-colors';
+
+        summaryHintEl.innerHTML = `
+          <span class="text-neonLime font-bold">Operação EV+!</span> Você está pegando uma <strong class="text-white">Odd Dutching de ${dutchingOdd.toFixed(2)}</strong> para um evento que você estima em <strong class="text-white">${formatNumberBR(validProb, 1)}%</strong> (Odd Justa <strong class="text-white">${fairOdd.toFixed(2)}</strong>). No longo prazo, essa entrada gera <strong class="text-neonLime">+${formatCurrencyBR(evBrl)}</strong> de lucro esperado por aposta.
+        `;
+      } else if (evPct < -0.05) {
+        // EV- (Sem Valor)
+        const minProfitNeeded = totalInvested * (fairOdd - 1);
+        evBadgeEl.textContent = `EV- (${evPct.toFixed(2)}%) • SEM VALOR`;
+        evBadgeEl.className = 'text-xs font-extrabold px-3 py-1 rounded-full bg-red-500/15 text-red-400 border border-red-500/35';
+        evDotEl.className = 'w-2 h-2 rounded-full bg-red-500';
+        summaryEvPctEl.className = 'text-base sm:text-lg font-extrabold text-red-400';
+        evCardBoxEl.className = 'bg-red-500/10 border border-red-500/35 rounded-xl p-3 transition-colors';
+
+        summaryHintEl.innerHTML = `
+          <span class="text-red-400 font-bold">Operação EV- (${evPct.toFixed(2)}%).</span> Para <strong class="text-white">${formatNumberBR(validProb, 1)}%</strong> de chance, sua Odd Justa é <strong class="text-white">${fairOdd.toFixed(2)}</strong>, mas o Dutching entrega <strong class="text-amber-300">${dutchingOdd.toFixed(2)}</strong> (implícita de ${impliedProbDutching.toFixed(1)}%). Para ter EV+, você precisa de retorno acima de <strong class="text-white">${formatCurrencyBR(totalInvested * fairOdd)}</strong> (lucro &gt; ${formatCurrencyBR(minProfitNeeded)}).
+        `;
+      } else {
+        // EV Neutro (Empate matemático)
+        evBadgeEl.textContent = 'EV NEUTRO (0,00%)';
+        evBadgeEl.className = 'text-xs font-extrabold px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/35';
+        evDotEl.className = 'w-2 h-2 rounded-full bg-amber-400';
+        summaryEvPctEl.className = 'text-base sm:text-lg font-extrabold text-amber-300';
+        evCardBoxEl.className = 'bg-amber-500/10 border border-amber-500/35 rounded-xl p-3 transition-colors';
+
+        summaryHintEl.innerHTML = `
+          <span class="text-amber-300 font-bold">Preço Justo (EV 0%).</span> A Odd do Dutching (<strong class="text-white">${dutchingOdd.toFixed(2)}</strong>) está exatamente igual à sua Odd Justa (<strong class="text-white">${fairOdd.toFixed(2)}</strong>).
+        `;
+      }
+    }
+
+    // Listeners dos inputs principais
+    stakeInputEl.addEventListener('input', (e) => {
+      state.stake = parseDecimalInput(e.target.value);
+      calculateAndUpdateUI();
+    });
+
+    stakeInputEl.addEventListener('blur', (e) => {
+      e.target.value = formatNumberBR(state.stake);
+    });
+
+    probInputEl.addEventListener('input', (e) => {
+      const val = parseDecimalInput(e.target.value);
+      state.estimatedProb = Math.min(99.9, val);
+      calculateAndUpdateUI();
+    });
+
+    commissionToggleEl.addEventListener('change', (e) => {
+      state.useCommission = e.target.checked;
+      if (state.useCommission) {
+        commissionBoxEl.classList.remove('hidden');
+      } else {
+        commissionBoxEl.classList.add('hidden');
+      }
+      calculateAndUpdateUI();
+    });
+
+    commissionInputEl.addEventListener('input', (e) => {
+      const val = parseDecimalInput(e.target.value);
+      state.commission = Math.min(99, val);
+      calculateAndUpdateUI();
+    });
+
+    // Inicialização
+    renderRows();
+    calculateAndUpdateUI();
+  </script>
+</body>
+</html>
